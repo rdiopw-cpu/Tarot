@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tarot Premium</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:serif;}
+
+body{
+  background: radial-gradient(circle,#111,#000);
+  color:white;
+}
+
+/* grain */
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  background:url("https://www.transparenttextures.com/patterns/asfalt-dark.png");
+  opacity:.2;
+  pointer-events:none;
+}
+
+.container{
+  text-align:center;
+  padding:20px;
+}
+
+button{
+  padding:12px 25px;
+  border:1px solid #fff;
+  background:transparent;
+  color:#fff;
+  cursor:pointer;
+  margin-bottom:20px;
+}
+
+.spread{
+  display:grid;
+  grid-template-columns:repeat(5,90px);
+  grid-template-rows:repeat(5,140px);
+  gap:20px;
+  justify-content:center;
+}
+
+.card{
+  width:90px;height:140px;
+  perspective:1000px;
+}
+
+.inner{
+  width:100%;height:100%;
+  transition:.8s;
+  transform-style:preserve-3d;
+  position:relative;
+}
+
+.card.flipped .inner{transform:rotateY(180deg);}
+.card.reversed .inner{transform:rotateY(180deg) rotateZ(180deg);}
+
+.front,.back{
+  position:absolute;
+  inset:0;
+  border:1px solid #fff;
+  border-radius:10px;
+  backface-visibility:hidden;
+}
+
+.back{
+  background:#000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:22px;
+}
+
+.front{
+  background:#fff;
+  color:#000;
+  transform:rotateY(180deg);
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:5px;
+}
+
+.card-name{
+  font-size:9px;
+  text-align:center;
+}
+
+.label{
+  font-size:8px;
+  text-align:center;
+  opacity:.6;
+}
+
+svg{
+  width:100%;
+  height:70px;
+}
+
+/* positions */
+.c1{grid-column:3;grid-row:3;transform:rotate(90deg);}
+.c2{grid-column:3;grid-row:3;}
+.c3{grid-column:3;grid-row:1;}
+.c4{grid-column:3;grid-row:5;}
+.c5{grid-column:4;grid-row:3;}
+.c7{grid-column:5;grid-row:3;}
+.c6{grid-column:5;grid-row:5;}
+.c8{grid-column:5;grid-row:1;}
+
+@media(max-width:600px){
+.spread{transform:scale(.8);}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<button onclick="draw()">SHUFFLE & DRAW</button>
+<div class="spread" id="spread"></div>
+</div>
+
+<audio id="s1" src="https://assets.mixkit.co/sfx/preview/mixkit-card-shuffle-1996.mp3"></audio>
+<audio id="s2" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-jump-coin-216.wav"></audio>
+
+<script>
+
+// ===== TAROT DATA =====
+const suits=["Wands","Cups","Swords","Pentacles"];
+const ranks=["Ace","2","3","4","5","6","7","8","9","10","Page","Knight","Queen","King"];
+
+const major=[
+"The Fool","The Magician","The High Priestess","The Empress","The Emperor",
+"The Hierophant","The Lovers","The Chariot","Strength","The Hermit",
+"Wheel of Fortune","Justice","The Hanged Man","Death","Temperance",
+"The Devil","The Tower","The Star","The Moon","The Sun","Judgement","The World"
+];
+
+let deck=[];
+
+function buildDeck(){
+  deck=[...major];
+  suits.forEach(s=>{
+    ranks.forEach(r=>{
+      deck.push(`${r} of ${s}`);
+    });
+  });
+}
+
+// ===== SIMPLE TAROT ART GENERATOR =====
+function drawSymbol(name){
+  if(name.includes("Wands")){
+    return `<line x1="10" y1="60" x2="80" y2="10" stroke="black" stroke-width="2"/>`;
+  }
+  if(name.includes("Cups")){
+    return `<path d="M20 50 Q45 10 70 50 Z" fill="none" stroke="black"/>`;
+  }
+  if(name.includes("Swords")){
+    return `<line x1="45" y1="10" x2="45" y2="60" stroke="black" stroke-width="2"/>`;
+  }
+  if(name.includes("Pentacles")){
+    return `<circle cx="45" cy="35" r="15" stroke="black" fill="none"/>`;
+  }
+
+  // major arcana icons
+  if(name.includes("Sun")){
+    return `<circle cx="45" cy="35" r="12" stroke="black" fill="none"/>`;
+  }
+  if(name.includes("Moon")){
+    return `<path d="M45 20 A15 15 0 1 0 45 50 A10 10 0 1 1 45 20" stroke="black" fill="none"/>`;
+  }
+  if(name.includes("Death")){
+    return `<line x1="30" y1="20" x2="60" y2="50" stroke="black"/><line x1="60" y1="20" x2="30" y2="50" stroke="black"/>`;
+  }
+
+  return `<circle cx="45" cy="35" r="5" fill="black"/>`;
+}
+
+// ===== LABELS =====
+const labels=[
+"I am this now",
+"This bugs me",
+"What I like",
+"What I don’t like",
+"My talent",
+"My temptation",
+"My quest",
+"My guardian angel"
+];
+
+// ===== CREATE CARD =====
+function createCard(name,label,pos){
+  const c=document.createElement("div");
+  c.className=`card ${pos}`;
+
+  const rev=Math.random()<.5;
+
+  c.innerHTML=`
+  <div class="inner">
+    <div class="back">✦</div>
+    <div class="front">
+      <svg viewBox="0 0 90 70">
+        ${drawSymbol(name)}
+      </svg>
+      <div class="card-name">${name}</div>
+      <div class="label">${label}</div>
+    </div>
+  </div>
+  `;
+
+  if(rev) c.classList.add("reversed");
+
+  setTimeout(()=>{
+    c.classList.add("flipped");
+    document.getElementById("s2").play();
+  },500+Math.random()*800);
+
+  return c;
+}
+
+// ===== DRAW =====
+function draw(){
+  buildDeck();
+  const spread=document.getElementById("spread");
+  spread.innerHTML="";
+
+  document.getElementById("s1").play();
+
+  deck.sort(()=>Math.random()-.5);
+
+  const pos=["c1","c2","c3","c4","c5","c6","c7","c8"];
+
+  for(let i=0;i<8;i++){
+    spread.appendChild(createCard(deck[i],labels[i],pos[i]));
+  }
+}
+</script>
+
+</body>
+</html>
