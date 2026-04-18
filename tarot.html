@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tarot Spread</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+body {
+  background: radial-gradient(circle at center, #111 0%, #000 100%);
+  color: white;
+  overflow-x: hidden;
+}
+
+/* subtle grain */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: url('https://www.transparenttextures.com/patterns/asfalt-dark.png');
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+/* container */
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+
+/* button */
+button {
+  padding: 12px 24px;
+  border: 1px solid #fff;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  margin-bottom: 30px;
+  letter-spacing: 1px;
+  transition: 0.3s;
+}
+
+button:hover {
+  background: white;
+  color: black;
+}
+
+/* grid layout */
+.spread {
+  display: grid;
+  grid-template-columns: repeat(5, 90px);
+  grid-template-rows: repeat(5, 140px);
+  gap: 20px;
+  justify-content: center;
+}
+
+/* card */
+.card {
+  width: 90px;
+  height: 140px;
+  perspective: 1000px;
+}
+
+.inner {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.8s;
+  transform-style: preserve-3d;
+  position: relative;
+}
+
+.card.flipped .inner {
+  transform: rotateY(180deg);
+}
+
+.card.reversed .inner {
+  transform: rotateY(180deg) rotateZ(180deg);
+}
+
+/* faces */
+.front, .back {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  backface-visibility: hidden;
+}
+
+/* back design */
+.back {
+  background: black;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.back::after {
+  content: "✦";
+  font-size: 24px;
+  opacity: 0.7;
+}
+
+/* front */
+.front {
+  background: #fff;
+  color: #000;
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px;
+}
+
+.card-name {
+  font-size: 10px;
+  text-align: center;
+}
+
+.label {
+  font-size: 9px;
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* glow effect */
+.card:hover {
+  filter: drop-shadow(0 0 8px rgba(255,255,255,0.4));
+}
+
+/* positioning */
+.c1 { grid-column: 3; grid-row: 3; transform: rotate(90deg);}
+.c2 { grid-column: 3; grid-row: 3;}
+.c3 { grid-column: 3; grid-row: 1;}
+.c4 { grid-column: 3; grid-row: 5;}
+.c5 { grid-column: 4; grid-row: 3;}
+.c7 { grid-column: 5; grid-row: 3;}
+.c6 { grid-column: 5; grid-row: 5;}
+.c8 { grid-column: 5; grid-row: 1;}
+
+/* responsive */
+@media(max-width:600px){
+  .spread{
+    transform: scale(0.8);
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <button onclick="drawCards()">SHUFFLE & DRAW</button>
+
+  <div class="spread" id="spread"></div>
+</div>
+
+<audio id="shuffleSound" src="https://assets.mixkit.co/sfx/preview/mixkit-card-shuffle-1996.mp3"></audio>
+<audio id="flipSound" src="https://assets.mixkit.co/sfx/preview/mixkit-quick-jump-arcade-game-239.mp3"></audio>
+
+<script>
+// tarot deck (simplified full 78)
+const suits = ["Wands","Cups","Swords","Pentacles"];
+const ranks = ["Ace","2","3","4","5","6","7","8","9","10","Page","Knight","Queen","King"];
+const major = [
+"The Fool","The Magician","The High Priestess","The Empress","The Emperor",
+"The Hierophant","The Lovers","The Chariot","Strength","The Hermit",
+"Wheel of Fortune","Justice","The Hanged Man","Death","Temperance",
+"The Devil","The Tower","The Star","The Moon","The Sun","Judgement","The World"
+];
+
+let deck = [];
+
+// build deck
+function buildDeck(){
+  deck = [...major];
+  suits.forEach(s=>{
+    ranks.forEach(r=>{
+      deck.push(`${r} of ${s}`);
+    });
+  });
+}
+
+// labels
+const labels = [
+"I am this now",
+"This bugs me",
+"What I like",
+"What I don’t like",
+"My talent",
+"My temptation",
+"My quest",
+"My guardian angel"
+];
+
+// create card element
+function createCard(name,label,className){
+  const card = document.createElement("div");
+  card.className = `card ${className}`;
+
+  const reversed = Math.random() < 0.5;
+
+  card.innerHTML = `
+    <div class="inner">
+      <div class="back"></div>
+      <div class="front">
+        <div class="card-name">${name}</div>
+        <div class="label">${label}</div>
+      </div>
+    </div>
+  `;
+
+  if(reversed) card.classList.add("reversed");
+
+  setTimeout(()=>{
+    card.classList.add("flipped");
+    document.getElementById("flipSound").play();
+  },500 + Math.random()*1000);
+
+  return card;
+}
+
+// draw cards
+function drawCards(){
+  buildDeck();
+
+  const spread = document.getElementById("spread");
+  spread.innerHTML = "";
+
+  document.getElementById("shuffleSound").play();
+
+  // shuffle
+  deck.sort(()=>Math.random()-0.5);
+
+  const classes = ["c1","c2","c3","c4","c5","c6","c7","c8"];
+
+  for(let i=0;i<8;i++){
+    const card = createCard(deck[i],labels[i],classes[i]);
+    spread.appendChild(card);
+  }
+}
+</script>
+
+</body>
+</html>
